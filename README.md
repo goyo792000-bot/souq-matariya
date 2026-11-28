@@ -1181,6 +1181,10 @@
     ];
 
     let selectedRole = "customer";
+    let selectedCategory = "all";
+    let currentStore = null;
+    let cart = {};
+    let selectedPayment = "الدفع عند الاستلام";
 
     function getApprovedStores() {
       const saved = JSON.parse(localStorage.getItem("souq_matariya_approved_stores") || "null");
@@ -1399,11 +1403,6 @@
       showView("accountView");
     }
 
-    let selectedCategory = "all";
-    let currentStore = null;
-    let cart = {};
-    let selectedPayment = "الدفع عند الاستلام";
-
     function showToast(msg) {
       const t = document.getElementById("toast");
       t.textContent = msg;
@@ -1597,4 +1596,284 @@
             <strong>${s.emoji} ${s.name}</strong>
             <span class="status-badge status-new">${s.categoryName}</span>
           </div>
-      
+                 <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">
+            📱 ${s.phone} • 📍 ${s.desc}
+          </div>
+          <div style="font-size:12px;background:var(--bg);padding:8px;border-radius:8px;white-space:pre-line;margin-bottom:8px;">${s.rawProducts || "منتجات افتراضية"}</div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn-sm" onclick="approvePendingStore(${idx})">✅ موافقة ونشر</button>
+            <button class="btn-sm btn-outline" onclick="rejectPendingStore(${idx})">🗑️ رفض</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openStore(storeId) {
+      const stores = getApprovedStores();
+      const s = stores.find(st => st.id === storeId);
+      if (!s) return;
+      currentStore = s;
+      document.getElementById("storeViewName").textContent = `${s.emoji} ${s.name}`;
+      document.getElementById("storeViewMeta").textContent = `${s.categoryName} • توصيل خلال ${s.time}`;
+      renderProducts();
+      showView("storeView");
+    }
+
+    function renderProducts() {
+      if (!currentStore) return;
+      const list = document.getElementById("productsList");
+      list.innerHTML = currentStore.products.map(p => {
+        const qty = cart[p.id]?.qty || 0;
+        return `
+          <div class="product-card">
+            <div class="product-img">${p.emoji}</div>
+            <div class="product-details">
+              <div class="product-title">${p.name}</div>
+              <div class="product-price">${p.price} جنيه</div>
+            </div>
+            <div class="qty-controls">
+              <button class="qty-btn minus" onclick="changeQty(${p.id}, -1)">-</button>
+              <span class="qty-val">${qty}</span>
+              <button class="qty-btn" onclick="changeQty(${p.id}, 1)">+</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function changeQty(prodId, delta) {
+      if (!currentStore) return;
+      const prod = currentStore.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      if (!cart[prodId]) {
+        if (delta <= 0) return;
+        cart[prodId] = { ...prod, qty: 0, storeName: currentStore.name };
+      }
+
+      cart[prodId].qty += delta;
+      if (cart[prodId].qty <= 0) {
+        delete cart[prodId];
+      }
+
+      renderProducts();
+      updateCartBar();
+    }
+
+    function getCartSummary() {
+      const items = Object.values(cart);
+      const count = items.reduce((sum, i) => sum + i.qty, 0);
+      const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const total = count > 0 ? subtotal + DELIVERY_FEE : 0;
+      return { items, count, subtotal, total };
+    }
+
+    function updateCartBar() {
+      const user = getCurrentUser();
+      const bar = document.getElementById("cartBar");
+      if (user && user.role === "seller") {
+        bar.classList.remove("show");
+        return;
+      }
+      const { count, total } = getCartSummary();
+      if (count > 0) {
+        document.getElementById("cartBarCount").textContent = `${count} منتج`;
+        document.getElementById("cartBarTotal").textContent = `${total} جنيه`;
+        bar.classList.add("show");
+      } else {
+        bar.classList.remove("show");
+      }
+    }
+
+    function openCheckout() {
+      const { items, subtotal, total } = getCartSummary();
+      if (!items.length) return showToast("السلة فارغة");
+
+      document.getElementById("cartItemsList").innerHTML = items.map(i => `
+        <div class="summary-row">
+          <span>${i.emoji} ${i.name} × ${i.qty}</span>
+          <strong>${i.price * i.qty} جنيه</strong>
+        </div>
+      `).join("");
+
+      document.getElementById("subTotalText").textContent = `${subtotal} جنيه`;
+      document.getElementById("grandTotalText").textContent = `${total} جنيه`;
+      document.getElementById("orderConfirmBox").classList.remove("show");
+
+      const user = getCurrentUser();
+      if (user && user.role !== "seller") {
+        if (!document.getElementById("custName").value) document.getElementById("custName").value = user.name || "";
+        if (!document.getElementById("custPhone").value) document.getElementById("custPhone").value = user.phone || "";
+        if (!document.getElementById("custAddress").value) document.getElementById("custAddress").value = user.address || "";
+        document.getElementById("checkoutAccountHint").textContent = `مسجل: ${user.name}`;
+      } else {
+        document.getElementById("checkoutAccountHint").textContent = "";
+      }
+
+      showView("checkoutView");
+    }
+
+    function selectPayment(method) {
+      selectedPayment = method;
+      document.getElementById("payCash").classList.toggle("active", method === "الدفع عند الاستلام");
+      document.getElementById("payVodafone").classList.toggle("active", method === "فودافون كاش");
+    }
+
+    function submitOrder() {
+      const { items, subtotal, total } = getCartSummary();
+      if (!items.length) return showToast("السلة فارغة");
+
+      const name = document.getElementById("custName").value.trim();
+      const phone = document.getElementById("custPhone").value.trim();
+      const address = document.getElementById("custAddress").value.trim();
+
+      if (!name || !phone || !address) {
+        return showToast("من فضلك اكتب الاسم والموبايل والعنوان في المطرية");
+      }
+
+      const itemsText = items.map(i => `• ${i.name} (${i.qty}) - ${i.price * i.qty}ج`).join("\n");
+      const orderId = "MT-" + Math.floor(1000 + Math.random() * 9000);
+      const commission = Math.round(subtotal * 0.15);
+
+      const orderData = {
+        type: "طلب جديد",
+        id: orderId,
+        date: new Date().toLocaleDateString("ar-EG"),
+        name,
+        phone,
+        address,
+        items: itemsText,
+        subtotal,
+        total,
+        commission,
+        payment: selectedPayment,
+        status: "جديد"
+      };
+
+      const orders = JSON.parse(localStorage.getItem("souq_matariya_orders") || "[]");
+      orders.unshift(orderData);
+      localStorage.setItem("souq_matariya_orders", JSON.stringify(orders));
+
+      const sheetUrl = localStorage.getItem("souq_matariya_sheet_url");
+      if (sheetUrl) {
+        fetch(sheetUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(orderData)
+        }).catch(() => {});
+      }
+
+      cart = {};
+      updateCartBar();
+
+      document.getElementById("confirmOrderTitle").textContent = `🎉 تم تسجيل طلبك بنجاح! رقم الطلب: ${orderId}`;
+      document.getElementById("confirmOrderDetails").innerHTML = `
+        <strong>الاسم:</strong> ${name}<br>
+        <strong>العنوان:</strong> ${address}<br>
+        <strong>طريقة الدفع:</strong> ${selectedPayment}<br>
+        <strong>الإجمالي المطلوب:</strong> ${total} جنيه<br>
+        <span style="color:var(--muted);font-size:12px;">تم إرسال طلبك مباشرة إلى إدارة سوق المطرية وسيتم التواصل معك للتوصيل.</span>
+      `;
+      document.getElementById("orderConfirmBox").classList.add("show");
+      showToast("تم تأكيد طلبك داخل التطبيق");
+    }
+
+    function openAdminAuth() {
+      const pass = prompt("أدخل كلمة مرور لوحة التحكم:");
+      if (pass === "1234" || pass === "matariya") {
+        loadAdminDashboard();
+        showView("adminView");
+      } else if (pass !== null) {
+        showToast("كلمة المرور غير صحيحة");
+      }
+    }
+
+    function loadAdminDashboard() {
+      const orders = JSON.parse(localStorage.getItem("souq_matariya_orders") || "[]");
+      const totalCommission = orders.reduce((sum, o) => sum + (o.commission || Math.round((o.subtotal || 0) * 0.15)), 0);
+
+      document.getElementById("adminTotalOrders").textContent = orders.length;
+      document.getElementById("adminTodayCommission").textContent = `${totalCommission} ج`;
+      document.getElementById("sheetUrlInput").value = localStorage.getItem("souq_matariya_sheet_url") || "";
+
+      renderPendingStores();
+
+      const list = document.getElementById("adminOrdersList");
+      if (!orders.length) {
+        list.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted);">لا توجد طلبات حتى الآن</div>`;
+        return;
+      }
+
+      list.innerHTML = orders.map((o, idx) => `
+        <div class="order-item">
+          <div class="order-head">
+            <strong>${o.id} • ${o.name}</strong>
+            <span class="status-badge ${o.status === 'جديد' ? 'status-new' : 'status-done'}">${o.status}</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">
+            📱 ${o.phone} • 📍 ${o.address}
+          </div>
+          <div style="font-size:12px;background:var(--bg);padding:8px;border-radius:8px;white-space:pre-line;margin-bottom:8px;">${o.items}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:13px;font-weight:800;color:var(--primary);">
+              الإجمالي: ${o.total} ج (عمولتك: ${o.commission || 0} ج)
+            </div>
+            <button class="btn-sm" onclick="toggleOrderStatus(${idx})">
+              ${o.status === 'جديد' ? 'تم التسليم' : 'إعادة فتح'}
+            </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function toggleOrderStatus(index) {
+      const orders = JSON.parse(localStorage.getItem("souq_matariya_orders") || "[]");
+      if (!orders[index]) return;
+      orders[index].status = orders[index].status === "جديد" ? "تم التسليم" : "جديد";
+      localStorage.setItem("souq_matariya_orders", JSON.stringify(orders));
+      loadAdminDashboard();
+    }
+
+    function saveSheetUrl() {
+      const url = document.getElementById("sheetUrlInput").value.trim();
+      localStorage.setItem("souq_matariya_sheet_url", url);
+      showToast("تم حفظ رابط Google Sheet");
+    }
+
+    function toggleScriptCode() {
+      const box = document.getElementById("appsScriptBox");
+      box.style.display = box.style.display === "block" ? "none" : "block";
+    }
+
+    function copyScriptCode() {
+      const code = document.getElementById("appsScriptBox").textContent;
+      navigator.clipboard?.writeText(code).then(() => {
+        showToast("تم نسخ كود Apps Script");
+      }).catch(() => {
+        showToast("افتح عرض الكود وانسخه يدوياً");
+      });
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("installAppBtn").style.display = "flex";
+    });
+
+    function installPWA() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.finally(() => {
+        deferredPrompt = null;
+        document.getElementById("installAppBtn").style.display = "none";
+      });
+    }
+
+    renderUserUI();
+    renderCategories();
+    renderStores();
+  </script>
+</body>
+</html>
