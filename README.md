@@ -1,348 +1,80 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>سوق المطرية</title>
-  <meta name="theme-color" content="#7c3aed" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="سوق المطرية" />
-  <link rel="manifest" href="manifest.json" />
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #faf9ff; color: #1e1b4b; padding-bottom: 85px; }
-    header { background: linear-gradient(135deg, #6d28d9, #9333ea); color: #fff; padding: 16px; position: sticky; top: 0; z-index: 20; }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .brand h1 { margin: 0; font-size: 20px; }
-    .brand p { margin: 2px 0 0; font-size: 12px; opacity: .9; }
-    .actions { display: flex; gap: 8px; align-items: center; }
-    button { border: none; border-radius: 10px; padding: 8px 12px; cursor: pointer; font-weight: 600; font-size: 13px; }
-    .btn-light { background: rgba(255,255,255,.18); color: #fff; }
-    .btn-install { background: #fff; color: #6d28d9; font-weight: 700; }
-    .btn-primary { background: #7c3aed; color: #fff; }
-    .btn-green { background: #16a34a; color: #fff; }
-    .search-box { margin-top: 12px; }
-    .search-box input { width: 100%; padding: 10px 14px; border-radius: 12px; border: none; font-size: 14px; outline: none; }
-    .container { max-width: 900px; margin: 16px auto; padding: 0 14px; }
-    h2 { font-size: 17px; margin: 18px 0 10px; }
-    .cats { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
-    .cat-btn { background: #fff; color: #4c1d95; border: 1px solid #ddd6fe; white-space: nowrap; }
-    .cat-btn.active { background: #7c3aed; color: #fff; border-color: #7c3aed; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-    .card { background: #fff; border: 1px solid #ede9fe; border-radius: 14px; padding: 14px; box-shadow: 0 2px 8px rgba(109,40,217,.05); }
-    .card h3 { margin: 0 0 4px; font-size: 16px; }
-    .muted { color: #6b7280; font-size: 13px; margin: 0 0 10px; }
-    .item-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px dashed #e5e7eb; font-size: 14px; }
-    .cart-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #1e1b4b; color: #fff; padding: 12px 16px; display: none; justify-content: space-between; align-items: center; z-index: 30; }
-    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; justify-content: center; align-items: center; padding: 14px; z-index: 50; }
-    .modal { background: #fff; color: #1e1b4b; width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto; border-radius: 16px; padding: 18px; }
-    .modal input, .modal select { width: 100%; padding: 9px 12px; margin: 6px 0 12px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 14px; }
-    .wa-float { position: fixed; bottom: 72px; left: 16px; background: #22c55e; color: #fff; text-decoration: none; padding: 10px 14px; border-radius: 999px; font-weight: 700; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,.2); z-index: 25; }
-    .order-box { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px; margin-bottom: 10px; font-size: 13px; }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="top-bar">
-      <div class="brand">
-        <h1>سوق المطرية</h1>
-        <p>توصيل سريع داخل المطرية • عمولة 15%</p>
-      </div>
-      <div class="actions">
-        <button id="installBtn" class="btn-install" onclick="installPWA()">📲 تثبيت التطبيق</button>
-        <button class="btn-light" onclick="openAdmin()">⚙️</button>
-      </div>
-    </div>
-    <div class="search-box">
-      <input id="searchInput" type="text" placeholder="ابحث عن محل أو منتج في المطرية..." oninput="renderStores()" />
-    </div>
-  </header>
-
-  <div class="container">
-    <h2>الأقسام</h2>
-    <div id="catsBox" class="cats"></div>
-
-    <h2>محلات سوق المطرية</h2>
-    <div id="storesBox" class="grid"></div>
-  </div>
-
-  <a id="waLink" class="wa-float" href="https://wa.me/201009236740" target="_blank">💬 خدمة العملاء</a>
-
-  <div id="cartBar" class="cart-bar">
-    <div><strong id="cartSummary">0 منتجات</strong> • <span id="cartTotal">0 ج.م</span></div>
-    <button class="btn-green" onclick="openCheckout()">إتمام الطلب</button>
-  </div>
-
-  <!-- نافذة إتمام الطلب -->
-  <div id="checkoutModal" class="modal-bg">
-    <div class="modal">
-      <h3>إتمام الطلب</h3>
-      <div id="cartItemsList"></div>
-      <p id="feeInfo" class="muted"></p>
-      <label>الاسم</label>
-      <input id="custName" type="text" placeholder="اكتب اسمك" />
-      <label>رقم الموبايل</label>
-      <input id="custPhone" type="tel" placeholder="01xxxxxxxxx" />
-      <label>العنوان في المطرية</label>
-      <input id="custAddress" type="text" placeholder="الشارع / العلامة المميزة" />
-      <div style="display:flex; gap:8px; justify-content:flex-end;">
-        <button onclick="closeModal('checkoutModal')">إلغاء</button>
-        <button class="btn-primary" onclick="submitOrder()">تأكيد الطلب</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- نافذة لوحة التحكم -->
-  <div id="adminModal" class="modal-bg">
-    <div class="modal">
-      <h3>لوحة تحكم سوق المطرية</h3>
-      <div id="adminStats" class="muted"></div>
-      <h4>إضافة محل جديد</h4>
-      <input id="newStoreName" type="text" placeholder="اسم المحل" />
-      <select id="newStoreCat">
-        <option value="food">أكل ومشروبات</option>
-        <option value="market">سوبر ماركت</option>
-        <option value="pharmacy">صيدلية</option>
-        <option value="clothes">ملابس</option>
-      </select>
-      <input id="newProdName" type="text" placeholder="اسم أول منتج (مثال: كشري وسط)" />
-      <input id="newProdPrice" type="number" placeholder="سعر المنتج بالجنيه" />
-      <button class="btn-primary" onclick="addStore()">إضافة المحل</button>
-
-      <h4>الطلبات الواردة</h4>
-      <div id="ordersList"></div>
-      <div style="text-align:left; margin-top:12px;">
-        <button onclick="closeModal('adminModal')">إغلاق</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const DELIVERY_FEE = 20;
-    const CATEGORIES = [
-      { id: "all", name: "الكل" },
-      { id: "food", name: "أكل ومشروبات" },
-      { id: "market", name: "سوبر ماركت" },
-      { id: "pharmacy", name: "صيدلية" },
-      { id: "clothes", name: "ملابس" }
-    ];
-
-    const DEFAULT_STORES = [
-      {
-        id: 1, name: "مطعم أبو طارق المطرية", cat: "food", desc: "أكل بيتي وكشري وطواجن",
-        items: [
-          { id: 101, name: "وجبة كشري كبير", price: 45 },
-          { id: 102, name: "طاجن لحمة بالبصل", price: 95 }
-        ]
-      },
-      {
-        id: 2, name: "ماركت النور", cat: "market", desc: "مستلزمات البيت والمشروبات",
-        items: [
-          { id: 201, name: "لبن كامل الدسم 1 لتر", price: 38 },
-          { id: 202, name: "زيت خليط 1 لتر", price: 75 }
-        ]
-      },
-      {
-        id: 3, name: "صيدلية الشفاء", cat: "pharmacy", desc: "أدوية ومستلزمات طبية",
-        items: [
-          { id: 301, name: "فيتامين سي فوار", price: 35 },
-          { id: 302, name: "شاش معقم ومطهر", price: 25 }
-        ]
-      }
-    ];
-
-    let selectedCat = "all";
-    let stores = JSON.parse(localStorage.getItem("souq_stores") || "null") || DEFAULT_STORES;
-    let orders = JSON.parse(localStorage.getItem("souq_orders") || "[]");
-    let cart = [];
-    let deferredPrompt = null;
-
-    function saveData() {
-      localStorage.setItem("souq_stores", JSON.stringify(stores));
-      localStorage.setItem("souq_orders", JSON.stringify(orders));
-    }
-
-    function renderCats() {
-      const box = document.getElementById("catsBox");
-      box.innerHTML = CATEGORIES.map(c =>
-        `<button class="cat-btn ${selectedCat === c.id ? "active" : ""}" onclick="selectCat('${c.id}')">${c.name}</button>`
-      ).join("");
-    }
-
-    function selectCat(id) {
-      selectedCat = id;
-      renderCats();
-      renderStores();
-    }
-
-    function renderStores() {
-      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
-      const box = document.getElementById("storesBox");
-      const filtered = stores.filter(s => {
-        const matchCat = selectedCat === "all" || s.cat === selectedCat;
-        const matchText = !q || s.name.toLowerCase().includes(q) || s.items.some(i => i.name.toLowerCase().includes(q));
-        return matchCat && matchText;
-      });
-
-      if (!filtered.length) {
-        box.innerHTML = `<p class="muted">لا توجد محلات مطابقة حالياً.</p>`;
-        return;
-      }
-
-      box.innerHTML = filtered.map(s => `
-        <div class="card">
-          <h3>${s.name}</h3>
-          <p class="muted">${s.desc || ""}</p>
-          ${s.items.map(i => `
-            <div class="item-row">
-              <span>${i.name} — <strong>${i.price} ج.م</strong></span>
-              <button class="btn-primary" onclick="addToCart('${s.name}', '${i.name}', ${i.price})">+ أضف</button>
-            </div>
-          `).join("")}
-        </div>
-      `).join("");
-    }
-
-    function addToCart(storeName, itemName, price) {
-      const found = cart.find(x => x.store === storeName && x.name === itemName);
-      if (found) found.qty += 1;
-      else cart.push({ store: storeName, name: itemName, price, qty: 1 });
-      renderCartBar();
-    }
-
-    function renderCartBar() {
-      const bar = document.getElementById("cartBar");
-      const count = cart.reduce((sum, x) => sum + x.qty, 0);
-      const subtotal = cart.reduce((sum, x) => sum + x.price * x.qty, 0);
-      if (!count) {
-        bar.style.display = "none";
-        return;
-      }
-      bar.style.display = "flex";
-      document.getElementById("cartSummary").textContent = `${count} منتج`;
-      document.getElementById("cartTotal").textContent = `${subtotal + DELIVERY_FEE} ج.م (شامل التوصيل)`;
-    }
-
-    function openCheckout() {
-      const subtotal = cart.reduce((sum, x) => sum + x.price * x.qty, 0);
-      document.getElementById("cartItemsList").innerHTML = cart.map(x =>
-        `<div class="item-row"><span>${x.name} (${x.store}) × ${x.qty}</span><strong>${x.price * x.qty} ج.م</strong></div>`
-      ).join("");
-      document.getElementById("feeInfo").textContent = `المنتجات: ${subtotal} ج.م + توصيل المطرية: ${DELIVERY_FEE} ج.م = الإجمالي ${subtotal + DELIVERY_FEE} ج.م`;
-      document.getElementById("checkoutModal").style.display = "flex";
-    }
-
-    function submitOrder() {
-      const name = document.getElementById("custName").value.trim();
-      const phone = document.getElementById("custPhone").value.trim();
-      const address = document.getElementById("custAddress").value.trim();
-      if (!name || !phone || !address) {
-        alert("من فضلك اكتب الاسم والموبايل والعنوان.");
-        return;
-      }
-      const subtotal = cart.reduce((sum, x) => sum + x.price * x.qty, 0);
-      const commission = Math.round(subtotal * 0.15);
-      orders.unshift({
-        id: Date.now(),
-        name, phone, address,
-        items: [...cart],
-        subtotal,
-        delivery: DELIVERY_FEE,
-        total: subtotal + DELIVERY_FEE,
-        commission,
-        status: "جديد"
-      });
-      saveData();
-      cart = [];
-      renderCartBar();
-      closeModal("checkoutModal");
-      alert("تم تسجيل طلبك بنجاح! هنتواصل معاك قريب.");
-    }
-
-    function openAdmin() {
-      const pass = prompt("أدخل كلمة مرور الإدارة:");
-      if (pass !== "1234" && pass !== "matariya") {
-        if (pass !== null) alert("كلمة المرور غير صحيحة.");
-        return;
-      }
-      renderAdmin();
-      document.getElementById("adminModal").style.display = "flex";
-    }
-
-    function renderAdmin() {
-      const totalCommission = orders.reduce((s, o) => s + (o.commission || 0), 0);
-      document.getElementById("adminStats").textContent = `عدد الطلبات: ${orders.length} | إجمالي عمولتك (15%): ${totalCommission} ج.م`;
-      document.getElementById("ordersList").innerHTML = orders.length ? orders.map(o => `
-        <div class="order-box">
-          <div><strong>#${o.id.toString().slice(-4)}</strong> — ${o.name} (${o.phone})</div>
-          <div>العنوان: ${o.address}</div>
-          <div>الإجمالي: <strong>${o.total} ج.م</strong> | عمولتك: ${o.commission} ج.م | الحالة: <strong>${o.status}</strong></div>
-          <div style="margin-top:6px;">
-            <button class="btn-green" onclick="markDelivered(${o.id})">تم التسليم</button>
-          </div>
-        </div>
-      `).join("") : `<p class="muted">لا توجد طلبات حتى الآن.</p>`;
-    }
-
-    function markDelivered(id) {
-      orders = orders.map(o => o.id === id ? { ...o, status: "تم التسليم" } : o);
-      saveData();
-      renderAdmin();
-    }
-
-    function addStore() {
-      const name = document.getElementById("newStoreName").value.trim();
-      const cat = document.getElementById("newStoreCat").value;
-      const prodName = document.getElementById("newProdName").value.trim();
-      const prodPrice = Number(document.getElementById("newProdPrice").value);
-      if (!name || !prodName || !prodPrice) {
-        alert("أكمل بيانات المحل والمنتج والسعر.");
-        return;
-      }
-      stores.push({
-        id: Date.now(),
-        name,
-        cat,
-        desc: "محل جديد في سوق المطرية",
-        items: [{ id: Date.now() + 1, name: prodName, price: prodPrice }]
-      });
-      saveData();
-      renderStores();
-      document.getElementById("newStoreName").value = "";
-      document.getElementById("newProdName").value = "";
-      document.getElementById("newProdPrice").value = "";
-      alert("تم إضافة المحل بنجاح.");
-    }
-
-    function closeModal(id) {
-      document.getElementById(id).style.display = "none";
-    }
-
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-    });
-
-    function installPWA() {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        deferredPrompt.userChoice.finally(() => {
-          deferredPrompt = null;
-        });
-      } else {
-        alert("لتثبيت التطبيق: اضغط على الثلاث نقاط (⋮) في أعلى متصفح كروم ثم اختر «تثبيت التطبيق» أو «الإضافة إلى الشاشة الرئيسية».");
-      }
-    }
-
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
-    }
-
-    renderCats();
-    renderStores();
-  </script>
-</body>
-</html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102b3f"><title>توصيل المطرية | سوقك المحلي</title>
+<style>
+:root{--navy:#102b3f;--navy2:#1b4358;--green:#159b68;--green2:#e8f6ef;--bg:#f3f6f7;--ink:#172630;--muted:#71818a;--line:#e4eaed;--white:#fff;--red:#c94747;--amber:#a56b08;--shadow:0 8px 26px #102b3f12}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif;padding-bottom:82px}button,input,textarea,select{font:inherit}button{cursor:pointer;border:0}.app{max-width:850px;margin:auto;min-height:100vh}.hero{background:linear-gradient(135deg,var(--navy),#1b5260);color:#fff;padding:18px 16px 22px;border-radius:0 0 25px 25px}.head{display:flex;justify-content:space-between;align-items:center;gap:10px}.logo{font-size:22px;font-weight:900}.logo small{display:block;font-size:11px;color:#c3d8dd;font-weight:400;margin-top:5px}.head-actions{display:flex;gap:7px}.ghost{background:#ffffff1b;color:white;border:1px solid #ffffff35;padding:9px 11px;border-radius:12px;font-size:12px}.search{display:flex;gap:8px;background:white;border-radius:14px;padding:0 13px;margin-top:18px;align-items:center}.search input{border:0;outline:0;padding:14px 2px;width:100%;background:transparent;color:var(--ink)}main{padding:15px}.section-title{display:flex;justify-content:space-between;align-items:center;margin:20px 0 12px}.section-title h2{font-size:17px;color:var(--navy);margin:0}.muted{color:var(--muted);font-size:12px}.cats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.cat{background:white;border:1px solid var(--line);border-radius:15px;padding:12px 3px;text-align:center;color:var(--navy);font-weight:bold;font-size:11px;box-shadow:var(--shadow)}.cat span{display:block;font-size:23px;margin-bottom:6px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.card{background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}.card-body{padding:11px}.fakeimg{height:105px;display:grid;place-items:center;background:linear-gradient(135deg,#e6f4ec,#eaf0f4);font-size:43px}.card h3{font-size:14px;margin:0 0 6px;color:var(--navy)}.price{font-weight:900;color:var(--green)}.meta{font-size:11px;color:var(--muted);margin-top:5px}.btn{background:var(--green);color:white;border-radius:11px;padding:10px 13px;font-weight:bold}.btn.dark{background:var(--navy)}.btn.light{background:var(--green2);color:var(--green)}.btn.red{background:#fff0f0;color:var(--red)}.btn.small{padding:7px 9px;font-size:12px}.btn.full{width:100%}.row{display:flex;gap:8px;align-items:center}.between{display:flex;justify-content:space-between;align-items:center;gap:8px}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;box-shadow:var(--shadow)}.field{margin:10px 0}.field label{display:block;font-size:12px;font-weight:bold;margin-bottom:6px;color:var(--navy)}.field input,.field textarea,.field select{width:100%;border:1px solid var(--line);border-radius:11px;padding:12px;background:#fff;outline-color:var(--green)}textarea{min-height:85px;resize:vertical}.tabs{display:flex;gap:7px;overflow:auto;padding:3px 0 10px}.tab{white-space:nowrap;background:#e9eff1;color:var(--navy);padding:9px 12px;border-radius:20px;font-size:12px}.tab.active{background:var(--navy);color:white}.bottom{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5}.bottom-inner{width:100%;max-width:850px;display:grid;grid-template-columns:repeat(5,1fr)}.nav{padding:10px 2px 8px;background:white;color:var(--muted);font-size:10px;text-align:center}.nav b{display:block;font-size:19px;margin-bottom:3px}.nav.active{color:var(--green);font-weight:bold}.badge{font-size:10px;border-radius:20px;padding:5px 8px;background:#edf2f4;color:var(--navy);white-space:nowrap}.badge.green{background:#e7f6ed;color:#13794f}.badge.amber{background:#fff4d9;color:#8b5c00}.badge.red{background:#ffeded;color:#b83c3c}.empty{text-align:center;padding:35px 15px;color:var(--muted)}.empty b{display:block;color:var(--navy);margin-bottom:7px}.qty{display:flex;align-items:center;gap:9px}.qty button{width:27px;height:27px;border-radius:9px;background:var(--green2);color:var(--green);font-weight:bold}.hidden{display:none!important}.notice{background:#fff8e6;border:1px solid #f3dfac;color:#795714;border-radius:12px;padding:11px;font-size:12px;line-height:1.7}.admin-item{border:1px solid var(--line);border-radius:13px;padding:11px;margin:9px 0}.split{display:grid;grid-template-columns:1fr 1fr;gap:9px}.stat{background:var(--green2);padding:13px;border-radius:13px}.stat strong{display:block;font-size:20px;color:var(--green);margin-top:5px}.link{color:var(--green);text-decoration:none;font-weight:bold}.smalltext{font-size:11px;color:var(--muted);line-height:1.7}.toast{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);background:var(--navy);color:white;padding:11px 16px;border-radius:12px;z-index:10;display:none;font-size:13px;max-width:90%}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cats{grid-template-columns:repeat(7,1fr)}.fakeimg{height:125px}}
+</style></head>
+<body><div class="app">
+<header class="hero"><div class="head"><div class="logo">🛍️ توصيل المطرية<small>سوق المطرية في مكان واحد</small></div><div class="head-actions"><button class="ghost" onclick="openAuth()">دخول / حساب جديد</button></div></div><div class="search">🔎 <input id="search" placeholder="بتدور على إيه في المطرية؟" oninput="renderHome()"></div></header>
+<main id="view"></main>
+<nav class="bottom"><div class="bottom-inner">
+<button class="nav active" data-page="home" onclick="go('home')"><b>⌂</b>الرئيسية</button>
+<button class="nav" data-page="categories" onclick="go('categories')"><b>▦</b>الأقسام</button>
+<button class="nav" data-page="cart" onclick="go('cart')"><b>🛒</b>السلة</button>
+<button class="nav" data-page="account" onclick="go('account')"><b>♙</b>حسابي</button>
+<button class="nav" data-page="contact" onclick="go('contact')"><b>☏</b>الشكاوى</button>
+</div></nav><div class="toast" id="toast"></div></div>
+<script>
+const ADMIN_PASS='123456', OWNER_PHONE='201228759045', DELIVERY_FEE=20, COMMISSION=.10;
+const categories=[['أكل','🍔'],['سوبر ماركت','🛒'],['موبايلات','📱'],['صيدلية','💊'],['ملابس','👕'],['أدوات منزلية','🏠'],['متنوعات','🎁']];
+const seed=[
+{id:'s1',name:'مطعم أبو أحمد للكشري',cat:'أكل',emoji:'🍲',rating:'4.8',eta:'25–40 دقيقة',owner:'إدارة المنصة',approved:true,products:[{id:'p1',name:'طبق كشري صغير',price:30,emoji:'🥣',approved:true},{id:'p2',name:'طبق كشري كبير',price:50,emoji:'🍲',approved:true},{id:'p3',name:'طاجن',price:70,emoji:'🥘',approved:true}]},
+{id:'s2',name:'سوبر ماركت النور',cat:'سوبر ماركت',emoji:'🛒',rating:'4.6',eta:'30–45 دقيقة',owner:'إدارة المنصة',approved:true,products:[{id:'p4',name:'مياه معدنية',price:10,emoji:'💧',approved:true},{id:'p5',name:'زيت 1 لتر',price:75,emoji:'🫒',approved:true}]},
+{id:'s3',name:'صيدلية الشفاء',cat:'صيدلية',emoji:'💊',rating:'4.7',eta:'20–35 دقيقة',owner:'إدارة المنصة',approved:true,products:[{id:'p6',name:'فيتامين سي',price:45,emoji:'🍊',approved:true}]},
+{id:'s4',name:'محل الملك للموبايلات',cat:'موبايلات',emoji:'📱',rating:'4.5',eta:'استلام أو توصيل',owner:'إدارة المنصة',approved:true,products:[{id:'p7',name:'جراب موبايل',price:90,emoji:'📱',approved:true}]}
+];
+let db=load(),page='home',selectedShop=null,cart=[],user=null,admin=false,adminTab='pending';
+function load(){try{return JSON.parse(localStorage.getItem('matariya_market')||'{}')}catch(e){return {}}}
+function save(){localStorage.setItem('matariya_market',JSON.stringify(db))}
+function shops(){return [...seed,...(db.shops||[])].filter(s=>s.approved)}
+function allShops(){return [...seed,...(db.shops||[])]}
+function products(){return allShops().flatMap(s=>(s.products||[]).map(p=>({...p,shopId:s.id,shopName:s.name,shopApproved:s.approved})))}
+function toast(t){let x=document.getElementById('toast');x.textContent=t;x.style.display='block';setTimeout(()=>x.style.display='none',2600)}
+function money(n){return Number(n||0).toFixed(0)+' ج.م'}
+function go(p){page=p;admin=false;document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===p));render()}
+function render(){let v=document.getElementById('view');if(page==='home')renderHome();else if(page==='categories')renderCategories();else if(page==='shop')renderShop();else if(page==='cart')renderCart();else if(page==='checkout')renderCheckout();else if(page==='account')renderAccount();else if(page==='seller')renderSeller();else if(page==='admin')renderAdmin();else if(page==='contact')renderContact()}
+function renderHome(){page='home';let q=(document.getElementById('search')?.value||'').trim().toLowerCase();let ss=shops().filter(s=>(s.name+' '+s.cat).toLowerCase().includes(q));let pp=products().filter(p=>p.shopApproved&&p.approved&&(p.name+' '+p.shopName).toLowerCase().includes(q));document.getElementById('view').innerHTML=`
+<div class="section-title"><h2>تسوق من المطرية</h2><span class="muted">كل اللي محتاجه قريب منك</span></div>
+<div class="cats">${categories.map(c=>`<button class="cat" onclick="filterCat('${c[0]}')"><span>${c[1]}</span>${c[0]}</button>`).join('')}</div>
+<div class="section-title"><h2>محلات مميزة</h2><span class="muted">${ss.length} متجر</span></div>
+<div class="grid">${ss.map(s=>`<button class="card" style="text-align:right" onclick="openShop('${s.id}')"><div class="fakeimg">${s.emoji||'🏪'}</div><div class="card-body"><h3>${esc(s.name)}</h3><div class="meta">⭐ ${s.rating||'جديد'} · ${s.eta||'حسب البائع'}</div><div class="meta">${esc(s.cat)}</div></div></button>`).join('')||'<div class="empty">لا توجد متاجر مطابقة للبحث</div>'}</div>
+<div class="section-title"><h2>منتجات متاحة</h2><span class="muted">اختيارات من المتاجر</span></div>
+<div class="grid">${pp.slice(0,8).map(p=>productCard(p)).join('')||'<div class="empty">لا توجد منتجات مطابقة</div>'}</div>
+<div class="panel"><div class="between"><b>عندك منتجات وعايز تبيع؟</b><span>🏪</span></div><p class="smalltext">افتح حساب بائع وأنشئ متجرك. المتجر والمنتجات لن تظهر للناس إلا بعد مراجعة وموافقة إدارة المنصة.</p><button class="btn" onclick="openAuth('seller')">ابدأ البيع</button></div>`}
+function filterCat(c){document.getElementById('search').value=c;renderHome()}
+function productCard(p){return `<div class="card"><div class="fakeimg">${p.emoji||'📦'}</div><div class="card-body"><h3>${esc(p.name)}</h3><div class="meta">${esc(p.shopName||'')}</div><div class="between" style="margin-top:9px"><span class="price">${money(p.price)}</span><button class="btn small" onclick="addCart('${p.shopId}','${p.id}')">＋ أضف</button></div></div></div>`}
+function renderCategories(){document.getElementById('view').innerHTML=`<div class="section-title"><h2>الأقسام</h2></div><div class="cats">${categories.map(c=>`<button class="cat" onclick="filterCat('${c[0]}');go('home')"><span>${c[1]}</span>${c[0]}</button>`).join('')}</div>`}
+function openShop(id){selectedShop=id;page='shop';render()}
+function renderShop(){let s=allShops().find(x=>x.id===selectedShop);if(!s)return go('home');document.getElementById('view').innerHTML=`<button class="tab" onclick="go('home')">← رجوع</button><div class="panel"><div class="fakeimg" style="border-radius:12px">${s.emoji||'🏪'}</div><h2>${esc(s.name)}</h2><div class="meta">${esc(s.cat)} · ⭐ ${s.rating||'جديد'} · ${s.eta||'حسب البائع'}</div></div><div class="section-title"><h2>المنتجات</h2></div><div class="grid">${(s.products||[]).filter(p=>p.approved&&s.approved).map(p=>productCard({...p,shopId:s.id,shopName:s.name})).join('')||'<div class="empty">لا توجد منتجات منشورة حاليًا</div>'}</div>`}
+function addCart(sid,pid){let s=allShops().find(x=>x.id===sid),p=s?.products.find(x=>x.id===pid);if(!p||!s.approved||!p.approved)return toast('المنتج غير متاح');let item=cart.find(x=>x.pid===pid);if(item)item.qty++;else cart.push({sid,pid,qty:1});toast('اتضاف للسلة')}
+function cartDetails(){return cart.map(i=>{let s=allShops().find(x=>x.id===i.sid),p=s?.products.find(x=>x.id===i.pid);return s&&p?{...i,s,p}:null}).filter(Boolean)}
+function renderCart(){let items=cartDetails(),sub=items.reduce((a,i)=>a+i.p.price*i.qty,0);document.getElementById('view').innerHTML=`<div class="section-title"><h2>سلة المشتريات</h2></div>${items.length?items.map(i=>`<div class="panel"><div class="between"><div><b>${esc(i.p.name)}</b><div class="meta">${esc(i.s.name)} · ${money(i.p.price)}</div></div><div class="qty"><button onclick="changeQty('${i.pid}',-1)">−</button><b>${i.qty}</b><button onclick="changeQty('${i.pid}',1)">＋</button></div></div><div class="price" style="margin-top:8px">${money(i.p.price*i.qty)}</div></div>`).join('')+`<div class="panel"><div class="between"><span>قيمة المنتجات</span><b>${money(sub)}</b></div><div class="between" style="margin-top:10px"><span>التوصيل</span><b>يحدده البائع</b></div><div class="between" style="margin-top:12px"><b>الإجمالي قبل التوصيل</b><b class="price">${money(sub)}</b></div><p class="smalltext">كل بائع مسؤول عن توصيل طلباته، وقد تختلف مصاريف التوصيل حسب المتجر. سيتواصل معك البائع لتأكيدها.</p><button class="btn full" onclick="go('checkout')">متابعة وإتمام الطلب</button></div>`:'<div class="empty"><b>السلة لسه فاضية 🛒</b>اختار منتجات من المتاجر وارجع هنا.</div>'}`}
+function changeQty(pid,n){let i=cart.find(x=>x.pid===pid);if(i){i.qty+=n;if(i.qty<=0)cart=cart.filter(x=>x!==i)}renderCart()}
+function renderCheckout(){let items=cartDetails(),sub=items.reduce((a,i)=>a+i.p.price*i.qty,0);if(!items.length){go('cart');return}document.getElementById('view').innerHTML=`<div class="section-title"><h2>بيانات الطلب</h2></div><div class="notice">التوصيل مسؤولية البائع. قد تختلف رسوم ومدة التوصيل حسب المتجر، وسيتم تأكيدها معك.</div><div class="panel"><div class="field"><label>الاسم بالكامل</label><input id="cname" value="${esc(user?.name||'')}" placeholder="اسمك"></div><div class="field"><label>رقم الموبايل</label><input id="cphone" inputmode="tel" value="${esc(user?.phone||'')}" placeholder="01xxxxxxxxx"></div><div class="field"><label>العنوان بالتفصيل داخل المطرية</label><textarea id="caddress" placeholder="الشارع، المنطقة، علامة مميزة"></textarea></div><div class="field"><label>طريقة الدفع</label><select id="payment"><option>الدفع عند الاستلام</option><option>فودافون كاش - يتم التنسيق مع البائع</option></select></div><div class="between"><b>قيمة المنتجات</b><b class="price">${money(sub)}</b></div><p class="smalltext">مصاريف التوصيل غير محسوبة؛ يحددها البائع ويبلغك بها قبل تأكيد الطلب.</p><button class="btn full" onclick="placeOrder()">تأكيد الطلب</button></div>`}
+function placeOrder(){let name=document.getElementById('cname').value.trim(),phone=document.getElementById('cphone').value.trim(),address=document.getElementById('caddress').value.trim(),payment=document.getElementById('payment').value;if(!name||!phone||!address)return toast('اكمل الاسم والموبايل والعنوان');let items=cartDetails(),sub=items.reduce((a,i)=>a+i.p.price*i.qty,0),orders=db.orders||[];let groups={};items.forEach(i=>(groups[i.sid]??=[]).push(i));Object.entries(groups).forEach(([sid,its])=>{let s=allShops().find(x=>x.id===sid);orders.push({id:'O'+Date.now()+Math.random().toString(36).slice(2,5),date:new Date().toISOString(),customer:name,phone,address,payment,shopId:sid,shopName:s.name,items:its.map(i=>({name:i.p.name,price:i.p.price,qty:i.qty})),subtotal:its.reduce((a,i)=>a+i.p.price*i.qty,0),delivery:'يحددها البائع',status:'جديد',commission:its.reduce((a,i)=>a+i.p.price*i.qty,0)*COMMISSION})});db.orders=orders;save();cart=[];toast('تم تسجيل طلبك بنجاح');go('account')}
+function openAuth(type='customer'){document.getElementById('view').innerHTML=`<div class="section-title"><h2>حساب جديد / تسجيل الدخول</h2></div><div class="panel"><div class="field"><label>نوع الحساب</label><select id="role"><option value="customer" ${type==='customer'?'selected':''}>زبون</option><option value="seller" ${type==='seller'?'selected':''}>بائع</option></select></div><div class="field"><label>الاسم</label><input id="uname" placeholder="الاسم بالكامل"></div><div class="field"><label>رقم الموبايل</label><input id="uphone" placeholder="01xxxxxxxxx" inputmode="tel"></div><div class="field"><label>كلمة المرور</label><input id="upass" type="password" placeholder="كلمة المرور"></div><button class="btn full" onclick="signup()">إنشاء الحساب / دخول تجريبي</button><p class="smalltext">هذه نسخة تجريبية تحفظ البيانات على نفس الجهاز فقط، وليست تسجيل دخول آمنًا متعدد المستخدمين.</p></div>`;page='auth'}
+function signup(){let role=document.getElementById('role').value,name=document.getElementById('uname').value.trim(),phone=document.getElementById('uphone').value.trim(),pass=document.getElementById('upass').value;if(!name||!phone||!pass)return toast('اكمل البيانات');user={role,name,phone};db.users=db.users||[];let old=db.users.find(u=>u.phone===phone);if(!old)db.users.push({role,name,phone});save();toast('أهلًا بيك '+name);go('account')}
+function renderAccount(){document.getElementById('view').innerHTML=user?`<div class="section-title"><h2>حسابي</h2><span class="badge green">${user.role==='seller'?'بائع':'زبون'}</span></div><div class="panel"><h3>${esc(user.name)}</h3><div class="meta">${esc(user.phone)}</div><div class="row" style="margin-top:15px"><button class="btn light" onclick="go('${user.role==='seller'?'seller':'account'}')">${user.role==='seller'?'لوحة البائع':'طلباتي'}</button><button class="btn red" onclick="user=null;go('account')">تسجيل خروج</button></div></div>${user.role==='seller'?'<button class="btn full" onclick="go(\\'seller\\')">إدارة متجري ومنتجاتي</button>':''}<div class="panel"><b>طلباتي</b>${(db.orders||[]).filter(o=>o.phone===user.phone).map(o=>`<div class="admin-item"><div class="between"><b>${o.shopName}</b><span class="badge">${o.status}</span></div><div class="meta">${money(o.subtotal)} · ${new Date(o.date).toLocaleDateString('ar-EG')}</div></div>`).join('')||'<p class="muted">لا توجد طلبات بعد.</p>'}</div>`:`<div class="empty"><b>أهلًا بيك في توصيل المطرية</b>سجل حسابك كزبون أو بائع للبدء.</div><button class="btn full" onclick="openAuth()">تسجيل الدخول / حساب جديد</button><button class="btn dark full" style="margin-top:10px" onclick="adminLogin()">دخول إدارة المنصة</button>`}
+function renderSeller(){if(!user||user.role!=='seller'){document.getElementById('view').innerHTML='<div class="empty">سجل الدخول بحساب بائع أولًا.</div><button class="btn" onclick="openAuth(\\'seller\\')">دخول البائع</button>';return}let my=(db.shops||[]).filter(s=>s.ownerPhone===user.phone);document.getElementById('view').innerHTML=`<div class="section-title"><h2>لوحة البائع</h2><span class="badge amber">المراجعة إلزامية</span></div><div class="notice">أي متجر أو منتج جديد يظل مخفيًا عن العملاء حتى توافق إدارة المنصة عليه.</div>${my.map(s=>`<div class="panel"><div class="between"><b>${esc(s.name)}</b><span class="badge ${s.approved?'green':'amber'}">${s.approved?'متجر منشور':'بانتظار الموافقة'}</span></div><div class="meta">${esc(s.cat)}</div><h4>منتجات المتجر</h4>${s.products.map(p=>`<div class="between admin-item"><span>${esc(p.name)} · ${money(p.price)}</span><span class="badge ${p.approved?'green':'amber'}">${p.approved?'منشور':'قيد المراجعة'}</span></div>`).join('')}</div>`).join('')}
+<div class="panel"><h3>إنشاء متجر</h3><div class="field"><label>اسم المتجر</label><input id="shopname" placeholder="اسم متجرك"></div><div class="field"><label>القسم</label><select id="shopcat">${categories.map(c=>`<option>${c[0]}</option>`).join('')}</select></div><div class="field"><label>وصف المتجر</label><textarea id="shopdesc" placeholder="اكتب نبذة عن متجرك"></textarea></div><button class="btn full" onclick="createShop()">إرسال للمراجعة</button></div>
+<div class="panel"><h3>إضافة منتج</h3><div class="field"><label>المتجر</label><select id="productshop">${my.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div><div class="field"><label>اسم المنتج</label><input id="pname" placeholder="اسم المنتج"></div><div class="field"><label>السعر بالجنيه</label><input id="pprice" type="number" min="1" placeholder="السعر"></div><div class="field"><label>رمز المنتج (إيموجي اختياري)</label><input id="pemoji" placeholder="📦"></div><button class="btn full" onclick="createProduct()">إرسال المنتج للمراجعة</button></div>`}
+function createShop(){let name=document.getElementById('shopname').value.trim();if(!name)return toast('اكتب اسم المتجر');db.shops=db.shops||[];db.shops.push({id:'S'+Date.now(),name,cat:document.getElementById('shopcat').value,desc:document.getElementById('shopdesc').value,emoji:'🏪',owner:user.name,ownerPhone:user.phone,approved:false,products:[]});save();toast('تم إرسال المتجر للمراجعة');renderSeller()}
+function createProduct(){let sid=document.getElementById('productshop').value,name=document.getElementById('pname').value.trim(),price=Number(document.getElementById('pprice').value);if(!sid||!name||price<=0)return toast('اكمل بيانات المنتج');let s=(db.shops||[]).find(x=>x.id===sid);s.products.push({id:'P'+Date.now(),name,price,emoji:document.getElementById('pemoji').value||'📦',approved:false});save();toast('تم إرسال المنتج للمراجعة');renderSeller()}
+function adminLogin(){let p=prompt('أدخل كلمة مرور إدارة المنصة');if(p===ADMIN_PASS){admin=true;page='admin';renderAdmin()}else if(p!==null)toast('كلمة المرور غير صحيحة')}
+function renderAdmin(){let pendingShops=(db.shops||[]).filter(s=>!s.approved),pendingProducts=(db.shops||[]).flatMap(s=>s.products.filter(p=>!p.approved).map(p=>({s,p}))),orders=db.orders||[],today=new Date().toDateString(),todayComm=orders.filter(o=>new Date(o.date).toDateString()===today).reduce((a,o)=>a+o.commission,0),total=orders.reduce((a,o)=>a+o.commission,0);document.getElementById('view').innerHTML=`<div class="section-title"><h2>لوحة تحكم صاحب المنصة</h2><span class="badge green">إدارة</span></div><div class="split"><div class="stat"><span class="muted">عمولة اليوم (10%)</span><strong>${money(todayComm)}</strong></div><div class="stat"><span class="muted">إجمالي العمولات</span><strong>${money(total)}</strong></div></div><div class="tabs"><button class="tab ${adminTab==='pending'?'active':''}" onclick="adminTab='pending';renderAdmin()">المراجعات</button><button class="tab ${adminTab==='orders'?'active':''}" onclick="adminTab='orders';renderAdmin()">الطلبات</button><button class="tab ${adminTab==='shops'?'active':''}" onclick="adminTab='shops';renderAdmin()">المتاجر</button></div>
+${adminTab==='pending'?`<h3>متاجر تنتظر موافقتك (${pendingShops.length})</h3>${pendingShops.map(s=>`<div class="admin-item"><b>${esc(s.name)}</b><div class="meta">${esc(s.cat)} · ${esc(s.owner)}</div><div class="row" style="margin-top:9px"><button class="btn small" onclick="approveShop('${s.id}',true)">موافقة ونشر</button><button class="btn red small" onclick="approveShop('${s.id}',false)">رفض</button></div></div>`).join('')||'<p class="muted">لا توجد متاجر معلقة.</p>'}<h3>منتجات تنتظر موافقتك (${pendingProducts.length})</h3>${pendingProducts.map(x=>`<div class="admin-item"><b>${esc(x.p.name)}</b><div class="meta">${esc(x.s.name)} · ${money(x.p.price)}</div><div class="row" style="margin-top:9px"><button class="btn small" onclick="approveProduct('${x.s.id}','${x.p.id}',true)">موافقة ونشر</button><button class="btn red small" onclick="approveProduct('${x.s.id}','${x.p.id}',false)">رفض</button></div></div>`).join('')||'<p class="muted">لا توجد منتجات معلقة.</p>'}`:
+adminTab==='orders'?`<h3>كل الطلبات</h3>${orders.map(o=>`<div class="admin-item"><div class="between"><b>${esc(o.shopName)}</b><span class="badge ${o.status==='تم التوصيل'?'green':'amber'}">${o.status}</span></div><div class="meta">${esc(o.customer)} · ${esc(o.phone)}</div><div class="smalltext">${esc(o.address)}<br>${o.items.map(i=>esc(i.name)+' × '+i.qty).join('، ')}</div><div class="between" style="margin-top:8px"><b>${money(o.subtotal)}</b><span class="price">عمولتك: ${money(o.commission)}</span></div><button class="btn small" style="margin-top:8px" onclick="setOrderStatus('${o.id}')">تغيير الحالة</button></div>`).join('')||'<p class="muted">لا توجد طلبات حتى الآن.</p>'}`:
+`<h3>المتاجر المسجلة</h3>${allShops().map(s=>`<div class="admin-item"><div class="between"><b>${esc(s.name)}</b><span class="badge ${s.approved?'green':'amber'}">${s.approved?'منشور':'معلق'}</span></div><div class="meta">${esc(s.cat)} · ${(s.products||[]).length} منتج</div></div>`).join('')}`}
+<div class="panel"><button class="btn dark full" onclick="admin=false;go('account')">خروج من لوحة الإدارة</button></div>`}
+function approveShop(id,yes){let s=(db.shops||[]).find(x=>x.id===id);if(s){s.approved=yes;save();renderAdmin()}}
+function approveProduct(sid,pid,yes){let s=(db.shops||[]).find(x=>x.id===sid),p=s?.products.find(x=>x.id===pid);if(p){p.approved=yes;save();renderAdmin()}}
+function setOrderStatus(id){let o=(db.orders||[]).find(x=>x.id===id);if(o){o.status=o.status==='جديد'?'تم التوصيل':'جديد';save();renderAdmin()}}
+function renderContact(){document.getElementById('view').innerHTML=`<div class="section-title"><h2>الشكاوى والتواصل</h2></div><div class="panel"><div style="font-size:35px">💬</div><h3>إحنا هنا لخدمتك</h3><p class="smalltext">لو عندك شكوى أو مشكلة في طلبك، ابعتلنا على واتساب. رقم واتساب مخصص للشكاوى فقط.</p><div class="field"><label>اسمك</label><input id="complaintName" value="${esc(user?.name||'')}" placeholder="الاسم"></div><div class="field"><label>رقم الطلب (إن وجد)</label><input id="complaintOrder" placeholder="رقم الطلب"></div><div class="field"><label>تفاصيل الشكوى</label><textarea id="complaintText" placeholder="اكتب تفاصيل المشكلة"></textarea></div><button class="btn full" onclick="sendComplaint()">إرسال الشكوى عبر واتساب</button></div><div class="panel"><b>ملاحظة</b><p class="smalltext">الطلبات العادية تُسجل داخل المنصة، وواتساب مخصص للشكاوى والاستفسارات فقط.</p></div>`}
+function sendComplaint(){let n=document.getElementById('complaintName').value.trim(),o=document.getElementById('complaintOrder').value.trim(),t=document.getElementById('complaintText').value.trim();if(!n||!t)return toast('اكتب اسمك وتفاصيل الشكوى');let msg=`شكوى من منصة توصيل المطرية%0Aالاسم: ${encodeURIComponent(n)}%0Aرقم الطلب: ${encodeURIComponent(o||'غير محدد')}%0Aالتفاصيل: ${encodeURIComponent(t)}`;window.open('https://wa.me/'+OWNER_PHONE+'?text='+msg,'_blank')}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+render();
+</script></body></html>
